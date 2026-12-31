@@ -1,0 +1,15 @@
+{
+  "name": "private-cloud-portal",
+  "version": "1.0.0",
+  "description": "Self-hosted private cloud portal: files, documents, repositories",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>个人综合管理空间</title>
+<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+
+<!-- 登录 -->
+<div class="login" id="login">
+  <div class="login-card">
+    <div class="login-mark">云</div>
+    <h1>个人综合管理空间</h1>
+    <p class="login-sub">分层保密 · 私有云门户 · 仅限本人访问</p>
+    <form id="login-form" autocomplete="off">
+      <label class="field">
+        <span>访问密码</span>
+        <input type="password" id="login-password" placeholder="请输入访问密码" required />
+      </label>
+      <button type="submit" class="btn primary block" id="login-btn">进入空间</button>
+      <p class="login-error" id="login-error"></p>
+    </form>
+    <div class="login-foot">
+      <span class="dot"></span> 密码由部署环境变量 PORTAL_PASSWORD 控制
+    </div>
+  </div>
+</div>
+
+<!-- 主应用 -->
+<div class="app hidden" id="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">云</div>
+      <div class="brand-text">
+        <strong>个人综合管理空间</strong>
+        <small>分层保密 · 私有云门户</small>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <p class="nav-title">保密等级</p>
+      <div id="nav-tiers"></div>
+      <p class="nav-title">内容分类</p>
+      <div id="nav-categories"></div>
+    </nav>
+
+    <div class="side-block">
+      <p class="nav-title">云端服务</p>
+      <div id="nav-services"></div>
+    </div>
+
+    <div class="side-foot">
+      <button class="btn ghost block" id="btn-logout">退出登录</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="search">
+        <input id="q" type="search" placeholder="搜索标题、标签、正文…" />
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="btn-new">＋ 新建条目</button>
+        <div class="menu">
+          <button class="btn" id="btn-export">导出 / WPS ▾</button>
+          <div class="menu-panel hidden" id="export-panel">
+            <button data-format="doc">Word 文档（.doc，WPS 可直接打开）</button>
+            <button data-format="csv">表格（.csv）</button>
+            <button data-format="md">Markdown（.md）</button>
+            <button data-format="json">完整备份（.json）</button>
+            <span class="menu-sep"></span>
+            <button data-format="doc" data-scope="all">导出全部条目（.doc）</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="stats" id="stats"></div>
+
+    <section class="grid" id="list"></section>
+    <div class="empty hidden" id="empty">
+      <p>当前视图没有条目</p>
+      <button class="btn" id="btn-empty-new">新建一条</button>
+    </div>
+  </main>
+</div>
+
+<!-- 详情抽屉 -->
+<div class="drawer-mask hidden" id="drawer-mask"></div>
+<aside class="drawer hidden" id="drawer">
+  <div class="drawer-head">
+    <div>
+      <span class="chip" id="detail-tier"></span>
+      <span class="chip soft" id="detail-category"></span>
+    </div>
+    <button class="icon-btn" id="detail-close">✕</button>
+  </div>
+  <h2 id="detail-title"></h2>
+  <p class="detail-meta" id="detail-meta"></p>
+  <p class="detail-summary" id="detail-summary"></p>
+  <div class="vault-box hidden" id="detail-vault">
+    <div class="vault-row"><span>账号</span><code id="detail-username"></code></div>
+    <div class="vault-row"><span>密码</span><code id="detail-secret">••••••••••</code></div>
+    <div class="vault-row"><span>地址</span><code id="detail-url"></code></div>
+    <div class="vault-actions">
+      <button class="btn small" id="btn-reveal">显示密码</button>
+      <button class="btn small" id="btn-copy">复制密码</button>
+    </div>
+  </div>
+  <div class="detail-body" id="detail-body"></div>
+  <div class="drawer-foot">
+    <button class="btn" id="btn-edit">编辑</button>
+    <button class="btn danger" id="btn-delete">删除</button>
+    <button class="btn primary" id="btn-export-one">导出此条</button>
+  </div>
+</aside>
+
+<!-- 编辑弹窗 -->
+<div class="modal hidden" id="modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="modal-title">新建条目</h2>
+      <button class="icon-btn" id="modal-close">✕</button>
+    </div>
+    <form id="entry-form">
+      <input type="hidden" id="f-id" />
+      <label class="field"><span>标题</span><input id="f-title" maxlength="160" required /></label>
+      <div class="field-row">
+        <label class="field"><span>分类</span><select id="f-category"></select></label>
+        <label class="field"><span>保密等级</span><select id="f-tier"></select></label>
+      </div>
+      <label class="field"><span>标签（逗号分隔）</span><input id="f-tags" placeholder="如：架构, 私有云" /></label>
+      <label class="field"><span>摘要</span><input id="f-summary" maxlength="400" /></label>
+      <div id="vault-fields" class="hidden">
+        <div class="field-row">
+          <label class="field"><span>账号</span><input id="f-username" /></label>
+          <label class="field"><span>密码（加密保存）</span><input id="f-secret" type="password" placeholder="留空则不修改" /></label>
+        </div>
+        <label class="field"><span>地址</span><input id="f-url" placeholder="https:// 或 ssh://" /></label>
+      </div>
+      <label class="field"><span>正文</span><textarea id="f-body" rows="9" placeholder="支持多行纯文本"></textarea></label>
+      <p class="form-error" id="form-error"></p>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="btn-cancel">取消</button>
+        <button type="submit" class="btn primary" id="btn-save">保存</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="/app.js"></script>
+</body>
+</html>

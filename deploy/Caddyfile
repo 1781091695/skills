@@ -1,0 +1,20 @@
+{
+	email {$ACME_EMAIL}
+	admin off
+}
+
+# Nextcloud：证书自动申请与续期，反向代理到容器 80
+{$CLOUD_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy nextcloud:80
+}
+
+# Gitea：反向代理到容器 3000（Git 的 SSH 走宿主机 2222 端口，不经过此处）
+{$GIT_DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	reverse_proxy gitea:3000
+}

@@ -1,0 +1,131 @@
+# 个人私有云：Nextcloud（文件/文档） + Gitea（代码托管） + Caddy（自动 HTTPS）
+# 适用：单机 2C4G 及以上的轻量服务器；全部数据落在 DATA_ROOT 目录，便于整目录备份。
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    image: mariadb:lts
+    container_name: pcloud-db
+    restart: unless-stopped
+    command:
+      - --transaction-isolation=READ-COMMITTED
+      - --binlog-format=ROW
+      - --innodb-buffer-pool-size=256M
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MARIADB_DATABASE: nextcloud
+      MARIADB_USER: nextcloud
+      MARIADB_PASSWORD: ${NEXTCLOUD_DB_PASSWORD}
+      TZ: ${TZ}
+    volumes:
+      - ${DATA_ROOT}/db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    mem_limit: 768m
+    logging: *default-logging
+
+  redis:
+    image: redis:7-alpine
+    container_name: pcloud-redis
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    mem_limit: 256m
+    logging: *default-logging
+
+  nextcloud:
+    image: nextcloud:apache
+    container_name: pcloud-nextcloud
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    environment:
+      TZ: ${TZ}
+      MYSQL_HOST: db
+      MYSQL_DATABASE: nextcloud
+      MYSQL_USER: nextcloud
+      MYSQL_PASSWORD: ${NEXTCLOUD_DB_PASSWORD}
+      REDIS_HOST: redis
+      NEXTCLOUD_ADMIN_USER: ${NEXTCLOUD_ADMIN_USER}
+      NEXTCLOUD_ADMIN_PASSWORD: ${NEXTCLOUD_ADMIN_PASSWORD}
+      NEXTCLOUD_TRUSTED_DOMAINS: ${CLOUD_DOMAIN}
+      # 位于 Caddy 之后：信任容器网段并强制 https
+      TRUSTED_PROXIES: 172.16.0.0/12
+      OVERWRITEPROTOCOL: https
+      OVERWRITECLIURL: https://${CLOUD_DOMAIN}
+      PHP_MEMORY_LIMIT: 512M
+      PHP_UPLOAD_LIMIT: 10G
+      APACHE_BODY_LIMIT: "0"
+    volumes:
+      - ${DATA_ROOT}/nextcloud:/var/www/html
+    mem_limit: 1536m
+    logging: *default-logging
+
+  gitea:
+    image: gitea/gitea:1
+    container_name: pcloud-gitea
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ}
+      USER_UID: 1000
+      USER_GID: 1000
+      GITEA__database__DB_TYPE: mysql
+      GITEA__database__HOST: db:3306
+      GITEA__database__NAME: gitea
+      GITEA__database__USER: gitea
+      GITEA__database__PASSWD: ${GITEA_DB_PASSWORD}
+      GITEA__server__PROTOCOL: http
+      GITEA__server__DOMAIN: ${GIT_DOMAIN}
+      GITEA__server__ROOT_URL: https://${GIT_DOMAIN}/
+      GITEA__server__SSH_DOMAIN: ${GIT_DOMAIN}
+      GITEA__server__SSH_PORT: 2222
+      GITEA__server__SSH_LISTEN_PORT: 22
+      GITEA__server__HTTP_PORT: 3000
+      # 跳过安装向导，配置全部来自环境变量
+      GITEA__security__INSTALL_LOCK: "true"
+      GITEA__service__DISABLE_REGISTRATION: "true"
+      GITEA__repository__DEFAULT_PRIVATE: private
+      GITEA__openid__ENABLE_OPENID_SIGNIN: "false"
+    volumes:
+      - ${DATA_ROOT}/gitea:/data
+    ports:
+      - "2222:22"
+    mem_limit: 512m
+    logging: *default-logging
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: pcloud-caddy
+    restart: unless-stopped
+    depends_on:
+      - nextcloud
+      - gitea
+    environment:
+      TZ: ${TZ}
+      CLOUD_DOMAIN: ${CLOUD_DOMAIN}
+      GIT_DOMAIN: ${GIT_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${DATA_ROOT}/caddy/data:/data
+      - ${DATA_ROOT}/caddy/config:/config
+    mem_limit: 128m
+    logging: *default-logging
